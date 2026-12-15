@@ -1,0 +1,117 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin Login | Library Management System</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: Arial, sans-serif;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: linear-gradient(135deg, #101c3a, #235789, #2d8c91);
+    }
+    .login-card {
+      width: 100%;
+      max-width: 420px;
+      background: white;
+      padding: 35px;
+      border-radius: 18px;
+      box-shadow: 0 15px 40px rgba(0,0,0,.25);
+    }
+    .icon {
+      width: 72px;
+      height: 72px;
+      margin: 0 auto 18px;
+      border-radius: 50%;
+      background: #e5f0ff;
+      color: #235789;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 32px;
+    }
+    h1 { text-align: center; margin: 0 0 8px; color: #17233c; }
+    .subtitle { text-align: center; color: #64748b; margin: 0 0 28px; }
+    label { display: block; margin: 15px 0 7px; font-weight: bold; color: #263449; }
+    input {
+      width: 100%;
+      padding: 13px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      font-size: 15px;
+    }
+    input:focus { outline: 2px solid #8bbcf4; border-color: #235789; }
+    button {
+      width: 100%;
+      margin-top: 22px;
+      padding: 14px;
+      border: 0;
+      border-radius: 8px;
+      background: #235789;
+      color: white;
+      font-size: 16px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    button:hover { background: #173e66; }
+    #message { min-height: 20px; text-align: center; margin-top: 15px; color: #b42318; }
+    .links { text-align: center; margin-top: 20px; line-height: 2; }
+    a { color: #235789; text-decoration: none; }
+    a:hover { text-decoration: underline; }
+  </style>
+</head>
+<body>
+  <main class="login-card">
+    <div class="icon">🔐</div>
+    <h1>Admin Login</h1>
+    <p class="subtitle">Library Management System</p>
+
+    <form id="adminLoginForm">
+      <label for="adminEmail">Admin Email</label>
+      <input id="adminEmail" type="email" placeholder="Enter admin email" required>
+
+      <label for="adminPassword">Password</label>
+      <input id="adminPassword" type="password" placeholder="Enter password" required>
+
+      <button type="submit">Login to Dashboard</button>
+      <p id="message" role="alert"></p>
+    </form>
+
+    <div class="links">
+      <a href="login.html">Student Login</a><br>
+      <a href="index.html">Student Registration</a>
+    </div>
+  </main>
+
+  <script>
+    const form = document.getElementById("adminLoginForm");
+    const message = document.getElementById("message");
+
+    form.addEventListener("submit", function (event) {
+      event.preventDefault();
+
+      const email = document.getElementById("adminEmail").value.trim();
+      const password = document.getElementById("adminPassword").value;
+
+      if (email === "admin@gmail.com" && password === "admin123") {
+        localStorage.setItem("adminLoggedIn", "true");
+        message.style.color = "#16803c";
+        message.textContent = "Login successful! Opening dashboard...";
+
+        window.location.href = "./admin-dashboard.html";
+      } else {
+        localStorage.removeItem("adminLoggedIn");
+        message.style.color = "#b42318";
+        message.textContent = "Incorrect email or password.";
+      }
+    });
+  </script>
+</body>
+</html>

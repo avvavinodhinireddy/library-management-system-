@@ -1,0 +1,809 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin Dashboard | Library Management System</title>
+
+  <style>
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: Arial, sans-serif;
+      background: #f1f5f9;
+      color: #172033;
+    }
+
+    header {
+      background: #142b4a;
+      color: white;
+      padding: 20px 5%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 15px;
+      flex-wrap: wrap;
+    }
+
+    header h1 { font-size: 23px; margin: 0; }
+
+    button {
+      border: 0;
+      padding: 10px 15px;
+      border-radius: 7px;
+      cursor: pointer;
+      font-weight: bold;
+    }
+
+    header button { background: #dc4c4c; color: white; }
+
+    .container {
+      max-width: 1200px;
+      margin: 25px auto;
+      padding: 0 20px;
+    }
+
+    .welcome { margin-bottom: 20px; }
+    .welcome h2 { margin-bottom: 5px; }
+    .welcome p, .muted { color: #64748b; }
+
+    .cards {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 15px;
+      margin: 25px 0;
+    }
+
+    .nav-button {
+      min-height: 85px;
+      font-size: 15px;
+      background: white;
+      color: #173e66;
+      border: 1px solid #d7e1ed;
+    }
+
+    .nav-button:hover { background: #e5effb; }
+
+    #adminContent {
+      background: white;
+      border-radius: 12px;
+      padding: 22px;
+      box-shadow: 0 4px 18px rgba(0,0,0,.06);
+      min-height: 200px;
+      overflow-x: auto;
+    }
+
+    h2, h3 { color: #173e66; }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 12px;
+    }
+
+    input, textarea {
+      width: 100%;
+      padding: 11px;
+      margin: 5px 0 12px;
+      border: 1px solid #cbd5e1;
+      border-radius: 7px;
+      font-size: 14px;
+      font-family: inherit;
+    }
+
+    textarea {
+      min-height: 130px;
+      resize: vertical;
+    }
+
+    .action-button {
+      margin: 4px 3px 4px 0;
+      background: #2563a6;
+      color: white;
+    }
+
+    .green { background: #16803c; color: white; }
+    .red { background: #c0392b; color: white; }
+
+    .search { max-width: 500px; margin: 10px 0 18px; }
+
+    .table-wrap { overflow-x: auto; }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 650px;
+      margin-top: 15px;
+    }
+
+    th, td {
+      border-bottom: 1px solid #e2e8f0;
+      padding: 12px 10px;
+      text-align: left;
+      vertical-align: top;
+    }
+
+    th { background: #edf4fb; color: #173e66; }
+
+    .status { font-weight: bold; }
+    .paid { color: #16803c; }
+    .unpaid { color: #c0392b; }
+    .error { color: #b42318; }
+
+    .notice {
+      padding: 12px;
+      border-radius: 7px;
+      background: #eef5ff;
+      margin: 12px 0;
+    }
+
+    .book-actions {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .book-actions button { margin: 3px 0; }
+
+    .book-content-preview {
+      max-width: 350px;
+      overflow-wrap: anywhere;
+    }
+
+    @media (max-width: 600px) {
+      header h1 { font-size: 19px; }
+      #adminContent { padding: 14px; }
+    }
+  </style>
+</head>
+
+<body>
+  <header>
+    <h1>📚 Library Admin Dashboard</h1>
+    <button onclick="adminLogout()">Logout</button>
+  </header>
+
+  <main class="container">
+    <section class="welcome">
+      <h2>Welcome, Admin!</h2>
+      <p>Manage books, students, overdue returns, and fines from one place.</p>
+    </section>
+
+    <nav class="cards">
+      <button class="nav-button" onclick="showAddBook()">➕ Add Book</button>
+      <button class="nav-button" onclick="viewAllBooks()">📚 Manage Books</button>
+      <button class="nav-button" onclick="viewStudents()">👩‍🎓 Students</button>
+      <button class="nav-button" onclick="viewOverdue()">⏰ Overdue Books</button>
+      <button class="nav-button" onclick="viewFines()">💰 Fine Management</button>
+    </nav>
+
+    <section id="adminContent">
+      <h2>Admin Control Panel</h2>
+      <p>Select an option above to manage your library.</p>
+    </section>
+  </main>
+
+  <script>
+    const API_BASE = "http://127.0.0.1:3000/api";
+    const content = document.getElementById("adminContent");
+
+    let adminBooksCache = [];
+
+    // Admin login protection
+    if (localStorage.getItem("adminLoggedIn") !== "true") {
+      window.location.replace("./admin.html");
+    }
+
+    function adminLogout() {
+      localStorage.removeItem("adminLoggedIn");
+      window.location.replace("./admin.html");
+    }
+
+    // Safely display database values in HTML
+    function safe(value) {
+      return String(value ?? "").replace(/[&<>"']/g, function (char) {
+        return {
+          "&": "&amp;",
+          "<": "&lt;",
+          ">": "&gt;",
+          '"': "&quot;",
+          "'": "&#39;"
+        }[char];
+      });
+    }
+
+    // Common API request function
+    async function apiRequest(path, options = {}) {
+      const response = await fetch(API_BASE + path, {
+        ...options,
+        headers: {
+          "Content-Type": "application/json",
+          ...(options.headers || {})
+        }
+      });
+
+      let data;
+
+      try {
+        data = await response.json();
+      } catch {
+        data = {};
+      }
+
+      if (!response.ok) {
+        throw new Error(
+          data.message || data.error ||
+          "Request failed. Check server.js and the server terminal."
+        );
+      }
+
+      return data;
+    }
+
+    function showError(error) {
+      content.innerHTML =
+        '<p class="error">Error: ' +
+        safe(error.message || error) +
+        '</p><p class="muted">Check that MySQL and server.js are running.</p>';
+    }
+
+    // ==========================================
+    // ADD BOOK
+    // ==========================================
+
+    function showAddBook() {
+      content.innerHTML = `
+        <h2>➕ Add New Book</h2>
+
+        <form id="addBookForm">
+          <div class="form-grid">
+            <div>
+              <label for="bookTitle">Book Title</label>
+              <input id="bookTitle" required>
+            </div>
+
+            <div>
+              <label for="bookAuthor">Author</label>
+              <input id="bookAuthor" required>
+            </div>
+
+            <div>
+              <label for="bookCategory">Category</label>
+              <input id="bookCategory" required>
+            </div>
+          </div>
+
+          <label for="bookContent">Book Content / Description</label>
+          <textarea
+            id="bookContent"
+            placeholder="Add a description, your own notes, or authorized reading material."
+          ></textarea>
+
+          <button class="action-button green" type="submit">
+            Save Book
+          </button>
+        </form>
+
+        <p id="bookMessage"></p>
+      `;
+
+      document.getElementById("addBookForm").addEventListener(
+        "submit",
+        async function(event) {
+          event.preventDefault();
+
+          const message = document.getElementById("bookMessage");
+
+          try {
+            const result = await apiRequest("/admin/books", {
+              method: "POST",
+              body: JSON.stringify({
+                title: document.getElementById("bookTitle").value.trim(),
+                author: document.getElementById("bookAuthor").value.trim(),
+                category: document.getElementById("bookCategory").value.trim(),
+                content: document.getElementById("bookContent").value.trim()
+              })
+            });
+
+            message.className = "paid";
+            message.textContent = result.message || "Book added successfully!";
+
+            document.getElementById("addBookForm").reset();
+          } catch(error) {
+            message.className = "error";
+            message.textContent = error.message;
+          }
+        }
+      );
+    }
+
+    // ==========================================
+    // MANAGE BOOKS: VIEW AND SEARCH
+    // ==========================================
+
+    async function viewAllBooks() {
+      content.innerHTML = "<h2>📚 Manage Books</h2><p>Loading books...</p>";
+
+      try {
+        const data = await apiRequest("/admin/books");
+
+        adminBooksCache = Array.isArray(data)
+          ? data
+          : (data.books || []);
+
+        content.innerHTML = `
+          <h2>📚 Manage Books</h2>
+
+          <input
+            class="search"
+            id="bookSearch"
+            placeholder="🔍 Search by title, author, or category..."
+          >
+
+          <div id="bookTable"></div>
+        `;
+
+        document.getElementById("bookSearch").addEventListener(
+          "input",
+          renderBooks
+        );
+
+        renderBooks();
+      } catch(error) {
+        showError(error);
+      }
+    }
+
+    function renderBooks() {
+      const searchInput = document.getElementById("bookSearch");
+      const table = document.getElementById("bookTable");
+
+      if (!searchInput || !table) return;
+
+      const term = searchInput.value.trim().toLowerCase();
+
+      const filtered = adminBooksCache.filter(book =>
+        [book.title, book.author, book.category].some(value =>
+          String(value || "").toLowerCase().includes(term)
+        )
+      );
+
+      if (!filtered.length) {
+        table.innerHTML = "<p>No matching books found.</p>";
+        return;
+      }
+
+      table.innerHTML = `
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Title</th>
+                <th>Author</th>
+                <th>Category</th>
+                <th>Availability</th>
+                <th>Content</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+
+            <tbody>
+              ${filtered.map(book => `
+                <tr>
+                  <td>${safe(book.title)}</td>
+                  <td>${safe(book.author)}</td>
+                  <td>${safe(book.category)}</td>
+
+                  <td>
+                    ${Number(book.available) === 1
+                      ? "Available"
+                      : "Borrowed"}
+                  </td>
+
+                  <td class="book-content-preview">
+                    ${String(book.content || "").trim()
+                      ? "Content added"
+                      : "No content added"}
+                  </td>
+
+                  <td>
+                    <div class="book-actions">
+                      <button
+                        class="action-button"
+                        onclick="editBook(${Number(book.id)})"
+                      >
+                        ✏️ Edit
+                      </button>
+
+                      <button
+                        class="action-button red"
+                        onclick="deleteBook(${Number(book.id)})"
+                      >
+                        🗑️ Delete
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              `).join("")}
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    // ==========================================
+    // EDIT BOOK DETAILS
+    // ==========================================
+
+    function editBook(bookId) {
+      const book = adminBooksCache.find(
+        item => Number(item.id) === Number(bookId)
+      );
+
+      if (!book) {
+        alert("Book not found.");
+        return;
+      }
+
+      content.innerHTML = `
+        <h2>✏️ Edit Book Details</h2>
+
+        <form id="editBookForm" data-book-id="${Number(book.id)}">
+          <label for="editTitle">Book Title</label>
+          <input
+            id="editTitle"
+            value="${safe(book.title)}"
+            required
+          >
+
+          <label for="editAuthor">Author Name</label>
+          <input
+            id="editAuthor"
+            value="${safe(book.author)}"
+            required
+          >
+
+          <label for="editCategory">Category</label>
+          <input
+            id="editCategory"
+            value="${safe(book.category)}"
+            required
+          >
+
+          <label for="editContent">Book Content / Details</label>
+          <textarea
+            id="editContent"
+            rows="12"
+            required
+            placeholder="Enter the description, notes, or authorized reading content"
+          >${safe(book.content || "")}</textarea>
+
+          <button class="action-button green" type="submit">
+            💾 Save Changes
+          </button>
+
+          <button
+            class="action-button"
+            type="button"
+            onclick="viewAllBooks()"
+          >
+            Cancel
+          </button>
+        </form>
+
+        <p id="editMessage"></p>
+      `;
+
+      document.getElementById("editBookForm").addEventListener(
+        "submit",
+        saveBookChanges
+      );
+    }
+
+    async function saveBookChanges(event) {
+      event.preventDefault();
+
+      const form = document.getElementById("editBookForm");
+      const bookId = Number(form.dataset.bookId);
+
+      const title = document.getElementById("editTitle").value.trim();
+      const author = document.getElementById("editAuthor").value.trim();
+      const category = document.getElementById("editCategory").value.trim();
+      const bookContent = document.getElementById("editContent").value.trim();
+
+      if (!title || !author || !category || !bookContent) {
+        alert("Please fill in all fields, including book content.");
+        return;
+      }
+
+      try {
+        const result = await apiRequest(
+          "/admin/books/" + bookId,
+          {
+            method: "PUT",
+            body: JSON.stringify({
+              title,
+              author,
+              category,
+              content: bookContent
+            })
+          }
+        );
+
+        alert(result.message || "Book details updated successfully! ✅");
+        await viewAllBooks();
+      } catch(error) {
+        alert("Could not update book: " + error.message);
+      }
+    }
+
+    // ==========================================
+    // DELETE BOOK
+    // ==========================================
+
+    async function deleteBook(bookId) {
+      const book = adminBooksCache.find(
+        item => Number(item.id) === Number(bookId)
+      );
+
+      if (!book) {
+        alert("Book not found.");
+        return;
+      }
+
+      const confirmed = confirm(
+        'Are you sure you want to delete "' +
+        book.title +
+        '"?'
+      );
+
+      if (!confirmed) return;
+
+      try {
+        const result = await apiRequest(
+          "/admin/books/" + bookId,
+          { method: "DELETE" }
+        );
+
+        alert(result.message || "Book deleted successfully! ✅");
+        await viewAllBooks();
+      } catch(error) {
+        alert(
+          "Could not delete this book: " + error.message +
+          "\n\nIf it has borrowing history, the system may prevent deletion."
+        );
+      }
+    }
+
+    // ==========================================
+    // VIEW AND SEARCH STUDENTS
+    // ==========================================
+
+    async function viewStudents() {
+      content.innerHTML = `
+        <h2>👩‍🎓 Students</h2>
+
+        <input
+          class="search"
+          id="studentSearch"
+          placeholder="Search student name, ID, email, department..."
+        >
+
+        <div id="studentTable">Loading students...</div>
+      `;
+
+      const input = document.getElementById("studentSearch");
+      let timer;
+
+      async function loadStudents() {
+        try {
+          const data = await apiRequest(
+            "/admin/students?search=" +
+            encodeURIComponent(input.value.trim())
+          );
+
+          const students = Array.isArray(data)
+            ? data
+            : (data.students || []);
+
+          document.getElementById("studentTable").innerHTML =
+            students.length ? `
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Name</th>
+                      <th>Student ID</th>
+                      <th>Email</th>
+                      <th>Department</th>
+                    </tr>
+                  </thead>
+
+                  <tbody>
+                    ${students.map(student => `
+                      <tr>
+                        <td>${safe(student.student_name || student.name)}</td>
+                        <td>${safe(student.student_id)}</td>
+                        <td>${safe(student.email)}</td>
+                        <td>${safe(student.department)}</td>
+                      </tr>
+                    `).join("")}
+                  </tbody>
+                </table>
+              </div>
+            ` : "<p>No students found.</p>";
+        } catch(error) {
+          document.getElementById("studentTable").innerHTML =
+            '<p class="error">' + safe(error.message) + '</p>';
+        }
+      }
+
+      input.addEventListener("input", function() {
+        clearTimeout(timer);
+        timer = setTimeout(loadStudents, 250);
+      });
+
+      loadStudents();
+    }
+
+    // ==========================================
+    // OVERDUE BOOKS
+    // ==========================================
+
+    async function viewOverdue() {
+      content.innerHTML = "<h2>⏰ Overdue Books</h2><p>Loading...</p>";
+
+      try {
+        const data = await apiRequest("/admin/overdue");
+
+        const rows = Array.isArray(data)
+          ? data
+          : (data.books || data.overdue || []);
+
+        content.innerHTML = `
+          <h2>⏰ Overdue Books</h2>
+
+          <p class="notice">
+            Books past their due date are listed here.
+            Fine rate: ₹5 per overdue day.
+          </p>
+
+          ${rows.length ? `
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Student</th>
+                    <th>Book</th>
+                    <th>Due Date</th>
+                    <th>Overdue Days</th>
+                    <th>Fine</th>
+                  </tr>
+                </thead>
+
+                <tbody>
+                  ${rows.map(item => `
+                    <tr>
+                      <td>${safe(item.student_name || item.student_id)}</td>
+                      <td>${safe(item.title || item.book_title)}</td>
+                      <td>${safe(item.due_date)}</td>
+                      <td>${safe(item.overdue_days ?? item.days_overdue ?? 0)}</td>
+                      <td>₹${safe(item.calculated_fine ?? item.fine_amount ?? 0)}</td>
+                    </tr>
+                  `).join("")}
+                </tbody>
+              </table>
+            </div>
+          ` : "<p>No overdue books at the moment.</p>"}
+        `;
+      } catch(error) {
+        showError(error);
+      }
+    }
+
+    // ==========================================
+    // FINE MANAGEMENT
+    // ==========================================
+
+    async function viewFines() {
+      content.innerHTML = "<h2>💰 Fine Management</h2><p>Loading...</p>";
+
+      try {
+        const data = await apiRequest("/admin/fines");
+
+        const rows = Array.isArray(data)
+          ? data
+          : (data.fines || []);
+
+        content.innerHTML = `
+          <h2>💰 Fine Management</h2>
+
+          <p class="notice">
+            Fine rate: ₹5 per day after the due date.
+            Confirm payment only after the student has actually paid.
+          </p>
+
+          ${rows.length ? `
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Student</th>
+                    <th>Book</th>
+                    <th>Due Date</th>
+                    <th>Fine Amount</th>
+                    <th>Payment Status</th>
+                    <th>Action</th>
+                  </tr>
+                </thead>
+
+                <tbody>
+                  ${rows.map(item => {
+                    const isPaid =
+                      Number(item.fine_paid) === 1 ||
+                      item.fine_paid === true;
+
+                    const borrowId = Number(
+                      item.borrow_id ?? item.id
+                    );
+
+                    return `
+                      <tr>
+                        <td>${safe(item.student_name || item.student_id)}</td>
+                        <td>${safe(item.title || item.book_title)}</td>
+                        <td>${safe(item.due_date)}</td>
+                        <td>₹${safe(item.calculated_fine ?? item.fine_amount ?? 0)}</td>
+
+                        <td class="status ${isPaid ? "paid" : "unpaid"}">
+                          ${isPaid ? "PAID" : "UNPAID"}
+                        </td>
+
+                        <td>
+                          ${isPaid
+                            ? safe(item.fine_paid_date || "Payment confirmed")
+                            : `<button
+                                class="action-button green"
+                                onclick="confirmFinePaid(${borrowId})"
+                              >Confirm Paid</button>`
+                          }
+                        </td>
+                      </tr>
+                    `;
+                  }).join("")}
+                </tbody>
+              </table>
+            </div>
+          ` : "<p>No fine records found.</p>"}
+        `;
+      } catch(error) {
+        showError(error);
+      }
+    }
+
+    async function confirmFinePaid(borrowId) {
+      if (!Number.isInteger(borrowId) || borrowId <= 0) {
+        alert("Borrow record ID was not found. Check the server response.");
+        return;
+      }
+
+      if (!confirm("Confirm that this student has paid the fine?")) {
+        return;
+      }
+
+      try {
+        const result = await apiRequest("/admin/fines/paid", {
+          method: "POST",
+          body: JSON.stringify({ borrowId })
+        });
+
+        alert(result.message || "Fine payment status updated.");
+        await viewFines();
+      } catch(error) {
+        alert("Could not update payment: " + error.message);
+      }
+    }
+  </script>
+</body>
+</html>

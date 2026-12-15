@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Student Dashboard | Library Management System</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="dashboard">
+        <header>
+            <h1>📚 Library Management System</h1>
+            <div class="welcome">
+                <span>🎓 Student Dashboard</span>
+                <button onclick="logout()">Logout</button>
+            </div>
+        </header>
+
+        <div class="cards">
+            <div class="card">
+                <h2>📖</h2>
+                <h3>Available Books</h3>
+                <p>Search books and check availability.</p>
+                <button onclick="viewBooks()">View / Search Books</button>
+            </div>
+
+            <div class="card">
+                <h2>📚</h2>
+                <h3>My Books</h3>
+                <p>View your borrowed books and due dates.</p>
+                <button onclick="myBooks()">My Books</button>
+            </div>
+
+            <div class="card">
+                <h2>🔄</h2>
+                <h3>Return Book</h3>
+                <p>Choose a borrowed book to return.</p>
+                <button onclick="returnBook()">Return Book</button>
+            </div>
+        </div>
+
+        <div id="content">
+            <h2>Welcome to the Library! 📚</h2>
+            <p>Select an option above to continue.</p>
+        </div>
+    </div>
+
+    <script src="script.js"></script>
+</body>
+</html>
